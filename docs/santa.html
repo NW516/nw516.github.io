@@ -21,6 +21,74 @@
     text-align: center;
   }
 
+ 
+/* Floating score/life feedback */
+.feedback {
+  position: absolute;
+  z-index: 4;
+  font-size: 27px;
+  font-weight: bold;
+  pointer-events: none;
+  animation: floatUp 0.8s ease-out forwards;
+  white-space: nowrap;
+}
+
+.feedback.good {
+  color: #7dff9b;
+  text-shadow: 0 0 10px #20d957;
+}
+
+.feedback.bad {
+  color: #ff5555;
+  text-shadow: 0 0 10px #ff0000;
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-65px) scale(1);
+  }
+}
+
+/* Brief red screen flash */
+#game.hit {
+  animation: redFlash 0.3s ease-out;
+}
+
+@keyframes redFlash {
+  0%, 100% {
+    filter: none;
+  }
+  50% {
+    filter: brightness(1.7) sepia(1) saturate(5);
+  }
+}
+
+/* Sleigh shake */
+#player.shake {
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  50% { transform: translateX(7px); }
+  75% { transform: translateX(-5px); }
+}
+
+/* HUD heart indicators */
+#lives {
+  letter-spacing: 2px;
+}
+
   h1 {
     color: #ffcf4a;
     font-size: clamp(26px, 5vw, 42px);
@@ -351,8 +419,8 @@
     updatePlayerPosition();
 
     scoreDisplay.textContent = `🎁 Presents: 0 / ${WIN_SCORE}`;
-    livesDisplay.textContent = `❤️ Lives: ${MAX_LIVES}`;
-
+    livesDisplay.textContent =  "❤️".repeat(MAX_LIVES) + "🖤".repeat(0);
+ 
     overlay.style.display = "none";
 
     playerSelect.disabled = true;
@@ -397,6 +465,20 @@
     });
   }
 
+  function showFeedback(text, x, y, type) {
+   const feedback = document.createElement("div");
+ 
+   feedback.className = `feedback ${type}`;
+   feedback.textContent = text;
+ 
+   feedback.style.left = x + "px";
+   feedback.style.top = y + "px";
+ 
+   game.appendChild(feedback);
+ 
+   // Remove after animation finishes
+   setTimeout(() => feedback.remove(), 850);
+ }
   // --------------------------------
   // UPDATE GAME
   // --------------------------------
@@ -451,37 +533,58 @@
         obj.y <= playerTop + 55 &&
         obj.x + OBJECT_SIZE >= playerX &&
         obj.x <= playerX + PLAYER_WIDTH;
-
-      if (collision) {
-        if (obj.type === "present") {
-          score++;
-          scoreDisplay.textContent =
-            `🎁 Presents: ${score} / ${WIN_SCORE}`;
-        } else {
-          lives--;
-          livesDisplay.textContent =
-            `❤️ Lives: ${lives}`;
-        }
-
-        obj.element.remove();
-        objects.splice(i, 1);
-
-        // Check win
-        if (score >= WIN_SCORE) {
-          endGame(true);
-          return;
-        }
-
-        // Check loss
-        if (lives <= 0) {
-          endGame(false);
-          return;
-        }
-
-        continue;
-      }
-
-      // Remove objects that reach the bottom
+     
+     if (collision) {
+       // Calculate where to display feedback
+       const feedbackX = obj.x - 5;
+       const feedbackY = Math.max(65, obj.y);
+     
+       if (obj.type === "present") {
+         score++;
+     
+         scoreDisplay.textContent =
+           `🎁 Presents: ${score} / ${WIN_SCORE}`;
+     
+         // Show positive feedback
+         showFeedback("+1 🎁", feedbackX, feedbackY, "good");
+     
+       } else {
+         lives--;
+     
+         // Update remaining hearts
+         livesDisplay.textContent =
+           "❤️".repeat(lives) + "🖤".repeat(MAX_LIVES - lives);
+     
+         // Show negative feedback
+         showFeedback("-1 ❤️", feedbackX, feedbackY, "bad");
+     
+         // Flash the game area
+         game.classList.remove("hit");
+         void game.offsetWidth;
+         game.classList.add("hit");
+     
+         // Shake Santa's sleigh
+         player.classList.remove("shake");
+         void player.offsetWidth;
+         player.classList.add("shake");
+       }
+     
+       obj.element.remove();
+       objects.splice(i, 1);
+     
+       if (score >= WIN_SCORE) {
+         endGame(true);
+         return;
+       }
+     
+       if (lives <= 0) {
+         endGame(false);
+         return;
+       }
+     
+       continue;
+     }
+     // Remove objects that reach the bottom
       if (obj.y > game.clientHeight) {
         obj.element.remove();
         objects.splice(i, 1);
